@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Xếp chỗ ngồi</title>
+<style>
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f2f5; padding: 20px; text-align: center; }
+  
+  /* Container quản lý */
+  .setup-container { display: flex; justify-content: center; gap: 15px; margin-bottom: 30px; flex-wrap: wrap; }
+  
+  .student-list-container { width: 250px; background: white; padding: 15px; border-radius: 8px; border: 2px dashed #ccc; min-height: 450px; }
+  
+  .zone-drop-box { 
+    width: 220px; background: white; padding: 15px; border-radius: 8px; 
+    border: 2px solid #333; min-height: 150px; position: relative;
+  }
+  
+  /* Bộ đếm số lượng */
+  .counter {
+    position: absolute; top: 5px; right: 10px;
+    font-size: 12px; font-weight: bold; color: #555;
+    background: #eee; padding: 2px 6px; border-radius: 10px;
+  }
+
+  .student-item { 
+    background: #fff; border: 1px solid #ddd; margin: 4px; padding: 6px; 
+    cursor: grab; border-radius: 4px; font-size: 12px; display: inline-block;
+  }
+
+  .box-a { border-color: #4CAF50; background: #e8f5e9; }
+  .box-b { border-color: #FFC107; background: #fffde7; }
+  .box-c { border-color: #2196F3; background: #e3f2fd; }
+
+  .classroom { display: flex; justify-content: center; gap: 20px; flex-direction: row-reverse; margin: 20px auto; }
+  .column { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 10px; background: white; border: 2px solid #333; }
+  .seat { width: 90px; height: 50px; border: 1.5px solid #333; display: flex; justify-content: center; align-items: center; font-size: 12px; font-weight: bold; }
+  
+  .zone-a { background: #d6f5d6; }
+  .zone-b { background: #fff2cc; }
+  .zone-c { background: #dfe6ff; }
+
+  button { padding: 12px 30px; font-size: 18px; cursor: pointer; background: #222; color: white; border: none; border-radius: 5px; margin: 10px; }
+  button:hover { background: #444; }
+  
+  .footer { display: flex; justify-content: space-between; max-width: 1000px; margin: 20px auto; }
+  .label { padding: 8px 14px; border: 2px solid #333; background: white; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<h2>Sơ đồ xếp chỗ</h2>
+
+<div class="setup-container">
+  <div class="student-list-container" id="student-pool" ondrop="drop(event)" ondragover="allowDrop(event)">
+    <p><b>Danh sách (<span id="count-pool">52</span>)</b></p>
+  </div>
+
+  <div class="zone-drop-box box-a" id="pool-a" ondrop="drop(event)" ondragover="allowDrop(event)">
+    <div class="counter" id="count-a">0/16</div>
+    <p><b>Khu A (Dưới)</b></p>
+  </div>
+
+  <div class="zone-drop-box box-b" id="pool-b" ondrop="drop(event)" ondragover="allowDrop(event)">
+    <div class="counter" id="count-b">0/24</div>
+    <p><b>Khu B (Giữa)</b></p>
+  </div>
+
+  <div class="zone-drop-box box-c" id="pool-c" ondrop="drop(event)" ondragover="allowDrop(event)">
+    <div class="counter" id="count-c">0/12</div>
+    <p><b>Khu C (Trên)</b></p>
+  </div>
+</div>
+
+<button onclick="randomizeByZone()">Xếp chỗ ngẫu nhiên</button>
+
+<div class="classroom" id="classroom"></div>
+
+<div class="footer">
+  <div class="label">Cửa</div>
+  <div class="label">Bàn giáo viên</div>
+</div>
+
+<script>
+const studentData = ["Hoài An", "Bảo Ân", "Thiên An", "Nguyên Anh", "Phương Anh", "Mai Anh", "Minh Anh", "Kiều Anh", "Trí Anh", "Vân Anh", "Hoàng Anh", "Minh Anh", "Phương Chi", "Thụy Đan", "Tiến Duy", "Đăng Hải", "Khiêm Hưng", "Đoan Hy", "Ben", "Thiên Khải", "Phương Khanh", "Gia Khôi", "Mỹ Kỳ", "Khánh Lam", "Lý Lam", "Thiện Lâm", "Nguyên Linh", "Xuân Mai", "Tuệ Mẫn", "N. Hoàng Minh", "T. Nhật Minh", "B. Đức Minh", "Khánh Ngân", "Vi Ngân", "Thảo Nguyên", "Tâm Nhi", "Thảo Nhi", "An Nhiên", "Thiên Phúc", "Khánh Phương", "Lan Phương", "Bảo Quyên", "Diễm Quỳnh", "Minh Tâm", "Hoàng Thạch", "Vy Thảo", "Anh Thư", "Hà Thy", "Bảo Trâm", "Thiên Trí", "Thúy Vy", "Thiên Ý"];
+
+const limits = { 'pool-a': 16, 'pool-b': 24, 'pool-c': 12 };
+
+function init() {
+  const pool = document.getElementById("student-pool");
+  studentData.forEach((name, i) => {
+    const div = document.createElement("div");
+    div.className = "student-item";
+    div.textContent = name;
+    div.id = "st-" + i;
+    div.draggable = true;
+    div.ondragstart = (e) => e.dataTransfer.setData("text", e.target.id);
+    pool.appendChild(div);
+  });
+  updateCounters();
+  createLayout();
+}
+
+function allowDrop(ev) { ev.preventDefault(); }
+function drop(ev) {
+  ev.preventDefault();
+  const data = ev.dataTransfer.getData("text");
+  const el = document.getElementById(data);
+  let target = ev.target;
+  while (target && !target.classList.contains('zone-drop-box') && target.id !== 'student-pool') {
+    target = target.parentElement;
+  }
+  if (target) {
+    target.appendChild(el);
+    updateCounters();
+  }
+}
+
+function updateCounters() {
+  document.getElementById('count-pool').textContent = document.getElementById('student-pool').getElementsByClassName('student-item').length;
+  ['pool-a', 'pool-b', 'pool-c'].forEach(id => {
+    const count = document.getElementById(id).getElementsByClassName('student-item').length;
+    const counterEl = document.getElementById('count-' + id.split('-')[1]);
+    counterEl.textContent = `${count}/${limits[id]}`;
+    counterEl.style.color = count > limits[id] ? "red" : "#555";
+  });
+}
+
+function createLayout() {
+  const classroom = document.getElementById("classroom");
+  classroom.innerHTML = "";
+  [7, 7, 6, 6].forEach(rows => {
+    const col = document.createElement("div");
+    col.className = "column";
+    for (let r = 1; r <= rows; r++) {
+      for (let i = 0; i < 2; i++) {
+        const seat = document.createElement("div");
+        seat.className = "seat " + (r <= 2 ? "zone-a" : r <= 5 ? "zone-b" : "zone-c");
+        col.prepend(seat);
+      }
+    }
+    classroom.appendChild(col);
+  });
+}
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function randomizeByZone() {
+  const getNames = (id) => Array.from(document.getElementById(id).getElementsByClassName('student-item')).map(el => el.textContent);
+  
+  // Định nghĩa các cấp độ ưu tiên
+  const sVip = ["Khiêm Hưng", "Hoàng Thạch"]; // Luôn dính sát nhau
+  const vip = "Gia Khôi"; // Ưu tiên gần SVIP
+  const allVips = [...sVip, vip];
+
+  let namesA = shuffle(getNames('pool-a'));
+  let namesB = shuffle(getNames('pool-b'));
+  let rawNamesC = getNames('pool-c');
+
+  // --- LOGIC SIÊU CHEAT CHO ZONE C ---
+  let namesC = new Array(12).fill("");
+  const presentVips = allVips.filter(v => rawNamesC.includes(v));
+  let othersC = shuffle(rawNamesC.filter(v => !allVips.includes(v)));
+
+  if (presentVips.includes(sVip[0]) && presentVips.includes(sVip[1])) {
+    // 1. Xếp SVIP trước (Luôn dính nhau, có thể đổi chỗ)
+    const shuffledSVip = shuffle([...sVip]);
+    
+    // Chọn vị trí ngẫu nhiên trong 8 ghế đầu, nhưng chừa chỗ cho Gia Khôi
+    // startIdx từ 0 đến 5 để đảm bảo không tràn khỏi 8 ghế đầu
+    const startIdx = Math.floor(Math.random() * 6); 
+    namesC[startIdx] = shuffledSVip[0];
+    namesC[startIdx + 1] = shuffledSVip[1];
+
+    // 2. Xếp Gia Khôi (VIP) - Tìm vị trí trống ngay cạnh SVIP (trước hoặc sau)
+    if (presentVips.includes(vip)) {
+      let possibleSpots = [startIdx - 1, startIdx + 2].filter(idx => idx >= 0 && idx < 8);
+      // Chọn ngẫu nhiên một trong các ghế ngay sát cụm SVIP
+      let vipSpot = possibleSpots[Math.floor(Math.random() * possibleSpots.length)];
+      namesC[vipSpot] = vip;
+    }
+  } else {
+    // Nếu lỡ tay không bỏ đủ bộ SVIP vào thì xếp ngẫu nhiên như thường
+    let tempVips = shuffle(presentVips);
+    tempVips.forEach((v, i) => namesC[i] = v);
+  }
+  
+  // Điền nốt những người còn lại vào các lỗ hổng
+  for (let i = 0; i < 12; i++) {
+    if (namesC[i] === "") namesC[i] = othersC.shift() || "";
+  }
+
+  // Đổ tên vào sơ đồ
+  const fill = (selector, list) => {
+    document.querySelectorAll(selector).forEach((s, i) => s.textContent = list[i] || "");
+  };
+
+  fill(".zone-a", namesA);
+  fill(".zone-b", namesB);
+  fill(".zone-c", namesC);
+}
+
+init();
+</script>
+</body>
+</html>
