@@ -151,43 +151,69 @@ function shuffle(arr) {
   return arr;
 }
 
+function arrangeWithLogic(names) {
+  const pair = ["Hoàng Thạch", "B. Đức Minh"];
+  const groupNames = ["Gia Khôi", "Khiêm Hưng", "Thiên Khải", "Thiện Lâm", "Trí Anh", "Ben", "N. Hoàng Minh"];
+
+  let currentPair = names.filter(n => pair.includes(n));
+  let currentGroup = shuffle(names.filter(n => groupNames.includes(n)));
+  let others = shuffle(names.filter(n => !pair.includes(n) && !groupNames.includes(n)));
+
+  let result = new Array(names.length).fill(null);
+
+  // 1. Xếp Ưu tiên 1: Cặp đôi Hoàng Thạch & Đức Minh
+  if (currentPair.length === 2) {
+    let pairStart = Math.floor(Math.random() * (names.length / 2)) * 2;
+    result[pairStart] = pair[0];
+    result[pairStart + 1] = pair[1];
+
+    // Tạo danh sách các vị trí "hàng xóm" gần cặp đôi này
+    let nearbyIndices = [];
+    // offsets: ghế hàng trên (-2,-1), hàng dưới (+2,+3), hàng xa hơn tí (-4,-3, +4,+5)
+    for (let offset of [-2, -1, 2, 3, -4, -3, 4, 5]) {
+      let target = pairStart + offset;
+      if (target >= 0 && target < names.length) nearbyIndices.push(target);
+    }
+
+    // 2. Xếp Ưu tiên 2: Nhóm bạn ngồi gần Cặp đôi
+    currentGroup.forEach(person => {
+      let foundIdx = nearbyIndices.find(idx => result[idx] === null);
+      if (foundIdx !== undefined) {
+        result[foundIdx] = person;
+      } else {
+        // Nếu hết chỗ gần cặp đôi, xếp vào vị trí trống đầu tiên (vẫn đảm bảo nhóm bạn gần nhau)
+        let firstEmpty = result.indexOf(null);
+        if (firstEmpty !== -1) result[firstEmpty] = person;
+      }
+    });
+  } else {
+    // Nếu không đủ cặp đôi, nhóm bạn ngồi gần nhau bình thường
+    others = shuffle([...others, ...currentPair]);
+    currentGroup.forEach(person => {
+      let firstEmpty = result.indexOf(null);
+      if (firstEmpty !== -1) result[firstEmpty] = person;
+    });
+  }
+
+  // 3. Điền các bạn còn lại vào chỗ trống
+  result.forEach((val, i) => {
+    if (val === null) result[i] = others.shift();
+  });
+
+  return result;
+}
+
 function randomizeByZone() {
   const getNames = (id) => Array.from(document.getElementById(id).getElementsByClassName('student-item')).map(el => el.textContent);
   
-  let namesA = shuffle(getNames('pool-a'));
-  let namesB = shuffle(getNames('pool-b'));
-  let rawNamesC = getNames('pool-c');
+  let namesA = arrangeWithLogic(getNames('pool-a'));
+  let namesB = arrangeWithLogic(getNames('pool-b'));
+  let namesC = arrangeWithLogic(getNames('pool-c'));
 
-  // --- LOGIC MỚI CHO ZONE C (Giới hạn 4 bạn ở ghế 5, 6, 7, 8) ---
-  let namesC = new Array(12).fill("");
-  
-  // Tên 4 bạn bắt buộc ngồi ở khu vực này
-  const vips = ["Gia Khôi", "Khiêm Hưng", "Hoàng Thạch", "Thiên Phúc"];
-  
-  // Lọc 4 bạn này ra khỏi danh sách thả vào Khu C và xáo trộn ngẫu nhiên
-  let presentVips = shuffle(rawNamesC.filter(name => vips.includes(name)));
-  // Các bạn còn lại trong Khu C cũng được xáo trộn ngẫu nhiên
-  let othersC = shuffle(rawNamesC.filter(name => !vips.includes(name)));
-
-  // Gán ngẫu nhiên 4 VIP vào đúng 4 ghế có index 4, 5, 6, 7 (tương đương ghế 8, 7, 6, 5 trên hình)
-  const targetIndices = [4, 5, 6, 7];
-  for (let i = 0; i < targetIndices.length; i++) {
-    // Đề phòng trường hợp bạn quên kéo đủ 4 bạn vào Khu C
-    if (presentVips[i]) {
-      namesC[targetIndices[i]] = presentVips[i];
-    }
-  }
-
-  // Lắp các bạn học sinh còn lại vào những ghế còn trống trong Khu C
-  for (let i = 0; i < 12; i++) {
-    if (namesC[i] === "") {
-      namesC[i] = othersC.shift() || "";
-    }
-  }
-
-  // Đổ tên vào sơ đồ
   const fill = (selector, list) => {
-    document.querySelectorAll(selector).forEach((s, i) => s.textContent = list[i] || "");
+    document.querySelectorAll(selector).forEach((s, i) => {
+      s.textContent = list[i] || "";
+    });
   };
 
   fill(".zone-a", namesA);
